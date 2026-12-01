@@ -54,6 +54,9 @@ export default function LiveInterviewPage({ params }: { params: Promise<{ sessio
   const chunksRef = useRef<Blob[]>([])
   const eyeIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const timerRef = useRef<NodeJS.Timeout | null>(null)
+  // Intervals and listeners are created once, so they read the session from a ref, not stale state.
+  const sessionRef = useRef<SessionData | null>(null)
+  const tabSwitchesRef = useRef(0)
 
   useEffect(() => {
     const stored = sessionStorage.getItem("ai_interview_session")
@@ -62,6 +65,7 @@ export default function LiveInterviewPage({ params }: { params: Promise<{ sessio
       return
     }
     const data: SessionData = JSON.parse(stored)
+    sessionRef.current = data
     setSessionData(data)
     setTotalQuestions(data.totalQuestions)
     setTimeLeft(data.timeLimitMinutes * 60)
@@ -104,6 +108,30 @@ export default function LiveInterviewPage({ params }: { params: Promise<{ sessio
     return `${m}:${s.toString().padStart(2, "0")}`
   }
 
+  // Integrity: record every time the candidate leaves the interview tab (feeds the integrity score).
+  useEffect(() => {
+    if (status === "intro" || status === "complete" || status === "expired") return
+    const onHidden = () => {
+      const session = sessionRef.current
+      if (!document.hidden || !session?.sessionId || tabSwitchesRef.current >= 50) return
+      tabSwitchesRef.current += 1
+      fetch("/api/ai-interview/violations/log", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+        body: JSON.stringify({
+          sessionId: session.sessionId,
+          candidateEmail: session.candidateEmail,
+          type: "tab_switch",
+          timestamp: new Date().toISOString(),
+          details: `Left the interview tab (${tabSwitchesRef.current})`,
+        }),
+      }).catch(() => {})
+    }
+    document.addEventListener("visibilitychange", onHidden)
+    return () => document.removeEventListener("visibilitychange", onHidden)
+  }, [status])
+
   const startCamera = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true })
@@ -125,7 +153,8 @@ export default function LiveInterviewPage({ params }: { params: Promise<{ sessio
 
   const startEyeTracking = () => {
     eyeIntervalRef.current = setInterval(async () => {
-      if (!videoRef.current || !sessionData?.sessionId) return
+      const session = sessionRef.current
+      if (!videoRef.current || !session?.sessionId || videoRef.current.readyState < 2) return
       const canvas = document.createElement("canvas")
       canvas.width = 320
       canvas.height = 240
@@ -138,7 +167,7 @@ export default function LiveInterviewPage({ params }: { params: Promise<{ sessio
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            session_id: sessionData.sessionId,
+            session_id: session.sessionId,
             frame_data: frameData,
             timestamp: new Date().toISOString(),
           }),

@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/page-header"
 import { DataTable } from "@/components/data-table"
 import { StageBadge } from "@/components/stage-badge"
 import { SkillBadge } from "@/components/skill-badge"
+import { IntegrityBadge } from "@/components/integrity/integrity-report"
 import { candidatesApi, jobsApi } from "@/lib/api"
 import { Skeleton } from "@/components/ui/skeleton"
 
@@ -104,6 +105,11 @@ export default function CandidatesClient({ initialCandidates, initialJobs }: Pro
       },
     },
     {
+      key: "integrity",
+      label: "Integrity",
+      render: (candidate: (typeof candidates)[0]) => <IntegrityBadge report={candidate.integrity} />,
+    },
+    {
       key: "stage",
       label: "Stage",
       render: (candidate: (typeof candidates)[0]) => <StageBadge stage={candidate.stage} animate={false} />,
@@ -112,7 +118,7 @@ export default function CandidatesClient({ initialCandidates, initialJobs }: Pro
       key: "updatedAt",
       label: "Last Updated",
       render: (candidate: (typeof candidates)[0]) => (
-        <span className="text-sm text-muted-foreground">{new Date(candidate.updatedAt).toLocaleDateString()}</span>
+        <span className="text-sm text-muted-foreground">{new Date(candidate.updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
       ),
     },
   ]
@@ -267,7 +273,10 @@ export default function CandidatesClient({ initialCandidates, initialJobs }: Pro
                       {(candidate.matchingSkills || []).slice(0, 3).map((skill: string) => <SkillBadge key={skill} skill={skill} />)}
                     </div>
                     <div className="flex items-center justify-between pt-3 border-t border-border">
-                      <StageBadge stage={candidate.stage} />
+                      <div className="flex items-center gap-2">
+                        <StageBadge stage={candidate.stage} />
+                        <IntegrityBadge report={candidate.integrity} />
+                      </div>
                       <span className="text-xs text-muted-foreground">{candidate.location}</span>
                     </div>
                   </CardContent>

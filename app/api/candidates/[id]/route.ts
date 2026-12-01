@@ -3,6 +3,7 @@ import { unstable_cache, revalidateTag } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { z } from 'zod'
+import { buildIntegrityReport } from '@/lib/integrity-data'
 
 const updateCandidateSchema = z.object({
   name: z.string().min(2).optional(),
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
             select: {
               id: true, status: true, score: true, totalCorrect: true, questionCount: true,
               topicScores: true, completedAt: true, expiresAt: true, sentAt: true,
-              sessionToken: true, tabSwitchCount: true,
+              sessionToken: true, tabSwitchCount: true, duration: true, startedAt: true,
             },
           },
           notes: {
@@ -57,6 +58,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
                 select: {
                   finalScore: true, attentionScore: true, passRate: true,
                   questionsAnswered: true, questionsPassed: true, overallStatus: true, completedAt: true,
+                  status: true, violations: true,
                 },
               },
               feedbacks: { include: { author: { select: { name: true } } } },
@@ -72,7 +74,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     if (!candidate) return NextResponse.json({ error: 'Candidate not found' }, { status: 404 })
 
-    return NextResponse.json({ data: candidate })
+    // Computed on read (not cached) so new proctoring events show up straight away.
+    const integrity = await buildIntegrityReport(candidate)
+
+    return NextResponse.json({ data: { ...candidate, integrity } })
   } catch (error) {
     console.error('Get candidate error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
@@ -98,8 +103,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       data,
     })
 
-    (revalidateTag as any)(`candidate-${id}`)
-    (revalidateTag as any)(`candidates-${user.companyId}`)
+    ;(revalidateTag as any)(`candidate-${id}`)
+    ;(revalidateTag as any)(`candidates-${user.companyId}`)
     return NextResponse.json({ data: candidate })
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -126,8 +131,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       data: { isArchived: true },
     })
 
-    (revalidateTag as any)(`candidate-${id}`)
-    (revalidateTag as any)(`candidates-${user.companyId}`)
+    ;(revalidateTag as any)(`candidate-${id}`)
+    ;(revalidateTag as any)(`candidates-${user.companyId}`)
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Archive candidate error:', error)

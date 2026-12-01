@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { queueResumeProcessing } from '@/lib/queue'
+import { getCredits } from '@/lib/billing/credits'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -15,6 +16,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!candidate) return NextResponse.json({ error: 'Candidate not found' }, { status: 404 })
     if (!candidate.resumeUrl) {
       return NextResponse.json({ error: 'No resume uploaded yet' }, { status: 400 })
+    }
+
+    if ((await getCredits(user.companyId)) < 1) {
+      return NextResponse.json({ error: 'Out of credits. Buy a pack on the Billing page to parse more resumes.' }, { status: 402 })
     }
 
     await queueResumeProcessing(id)

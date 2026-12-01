@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import { unstable_cache } from 'next/cache'
 import CandidatesClient from './CandidatesClient'
+import { integrityAssessmentSelect, integrityAiSessionSelect, withIntegrity } from '@/lib/integrity-data'
 
 async function getInitialData(companyId: string) {
   return unstable_cache(
@@ -15,7 +16,13 @@ async function getInitialData(companyId: string) {
           assessments: {
             orderBy: { createdAt: 'desc' },
             take: 1,
-            select: { id: true, status: true, score: true, completedAt: true },
+            select: integrityAssessmentSelect,
+          },
+          interviews: {
+            where: { aiSession: { status: 'completed' } },
+            orderBy: { scheduledAt: 'desc' },
+            take: 1,
+            select: { aiSession: { select: integrityAiSessionSelect } },
           },
         },
         orderBy: { createdAt: 'desc' },
@@ -37,7 +44,8 @@ export default async function CandidatesPage() {
   const user = await getCurrentUser()
   if (!user) redirect('/sign-in')
 
-  const [candidates, jobs] = await getInitialData(user.companyId).catch(() => [[], []])
+  const [rawCandidates, jobs] = await getInitialData(user.companyId).catch(() => [[], []] as [any[], any[]])
+  const candidates = await withIntegrity(rawCandidates).catch(() => rawCandidates)
 
   return <CandidatesClient initialCandidates={candidates} initialJobs={jobs} />
 }

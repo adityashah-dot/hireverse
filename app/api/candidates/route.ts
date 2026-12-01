@@ -3,6 +3,7 @@ import { unstable_cache, revalidateTag } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { z } from 'zod'
+import { integrityAssessmentSelect, integrityAiSessionSelect, withIntegrity } from '@/lib/integrity-data'
 
 const createCandidateSchema = z.object({
   name: z.string().min(2),
@@ -59,7 +60,13 @@ export async function GET(req: NextRequest) {
             assessments: {
               orderBy: { createdAt: 'desc' },
               take: 1,
-              select: { id: true, status: true, score: true, completedAt: true },
+              select: integrityAssessmentSelect,
+            },
+            interviews: {
+              where: { aiSession: { status: 'completed' } },
+              orderBy: { scheduledAt: 'desc' },
+              take: 1,
+              select: { aiSession: { select: integrityAiSessionSelect } },
             },
           },
           orderBy,
@@ -72,7 +79,8 @@ export async function GET(req: NextRequest) {
       { revalidate: 30, tags: [`candidates-${user.companyId}`] }
     )
 
-    const [candidates, total] = await getCached()
+    const [rawCandidates, total] = await getCached()
+    const candidates = await withIntegrity(rawCandidates)
 
     return NextResponse.json({
       data: candidates,
@@ -137,8 +145,8 @@ export async function POST(req: NextRequest) {
       },
     })
 
-    (revalidateTag as any)(`candidates-${user.companyId}`)
-    (revalidateTag as any)(`dashboard-analytics-${user.companyId}`)
+    ;(revalidateTag as any)(`candidates-${user.companyId}`)
+    ;(revalidateTag as any)(`dashboard-analytics-${user.companyId}`)
     return NextResponse.json({ data: candidate }, { status: 201 })
   } catch (error) {
     if (error instanceof z.ZodError) {

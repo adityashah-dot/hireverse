@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { queueEmail } from '@/lib/queue'
 import { withRateLimit } from '@/lib/rate-limit'
 import { notifyAssessmentCompleted } from '@/lib/webhook'
+import { companySender } from '@/lib/email'
 import { z } from 'zod'
 
 const submitSchema = z.object({
@@ -119,7 +120,8 @@ async function handler(req: NextRequest, { params }: { params: Promise<{ session
             totalCorrect,
             topicScores: topicScorePercentages as any,
             completedAt,
-            tabSwitchCount: tabSwitchCount || 0,
+            // The server counts tab switches live via /event; never let the client lower that number.
+            tabSwitchCount: Math.max(assessment.tabSwitchCount ?? 0, tabSwitchCount ?? 0),
           },
         })
         if (count === 0) {
@@ -145,8 +147,10 @@ async function handler(req: NextRequest, { params }: { params: Promise<{ session
       throw err
     }
 
+    const companySettings = (assessment.job.company as any).settings
     const adminEmail = assessment.job.company.users[0]?.email
-    if (adminEmail) {
+    // Settings → Notifications → "Assessment completed"
+    if (adminEmail && (companySettings?.notifyOnAssessmentComplete ?? true)) {
       await queueEmail('assessment-completed', {
         to: adminEmail,
         recruiterName: assessment.job.company.users[0].name,
@@ -160,6 +164,7 @@ async function handler(req: NextRequest, { params }: { params: Promise<{ session
 
     // Send results to candidate
     await queueEmail('assessment-result-candidate', {
+      ...companySender(companySettings, assessment.job.company.name),
       to: assessment.candidate.email,
       candidateName: assessment.candidate.name,
       jobTitle: assessment.job.title,

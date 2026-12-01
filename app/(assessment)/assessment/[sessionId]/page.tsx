@@ -98,17 +98,25 @@ export default function AssessmentPage() {
     return () => document.removeEventListener("visibilitychange", handleVisibility)
   }, [started, isSubmitted, sessionToken])
 
-  // Right-click / copy prevention
+  // Right-click / copy prevention. Attempts are logged (max 20 each) for the integrity score.
   useEffect(() => {
     if (!started || isSubmitted) return
-    const prevent = (e: Event) => e.preventDefault()
-    document.addEventListener("contextmenu", prevent)
-    document.addEventListener("copy", prevent)
-    return () => {
-      document.removeEventListener("contextmenu", prevent)
-      document.removeEventListener("copy", prevent)
+    const logged = { copy_attempt: 0, right_click: 0 }
+    const block = (type: keyof typeof logged) => (e: Event) => {
+      e.preventDefault()
+      if (logged[type] >= 20) return
+      logged[type] += 1
+      assessmentsApi.logEvent(sessionToken, type, logged[type]).catch(() => {})
     }
-  }, [started, isSubmitted])
+    const onContextMenu = block("right_click")
+    const onCopy = block("copy_attempt")
+    document.addEventListener("contextmenu", onContextMenu)
+    document.addEventListener("copy", onCopy)
+    return () => {
+      document.removeEventListener("contextmenu", onContextMenu)
+      document.removeEventListener("copy", onCopy)
+    }
+  }, [started, isSubmitted, sessionToken])
 
   // Timer countdown
   useEffect(() => {

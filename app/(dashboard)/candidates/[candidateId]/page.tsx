@@ -44,6 +44,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { StageBadge } from "@/components/stage-badge"
 import { SkillBadge } from "@/components/skill-badge"
+import { IntegrityBadge, IntegrityReportCard } from "@/components/integrity/integrity-report"
 import { candidatesApi, assessmentsApi } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
 import { useSession } from "next-auth/react"
@@ -144,7 +145,7 @@ export default function CandidateDetailPage() {
 
   const handleScheduleAssessment = async () => {
     try {
-      await assessmentsApi.send({ candidateId: candidate.id, questionCount: 25, duration: 60, expiresInHours: 48 })
+      await assessmentsApi.send({ candidateId: candidate.id, questionCount: 25 })
       toast({ title: "Assessment sent", description: "Invitation has been sent to the candidate" })
     } catch (err: any) {
       toast({ title: "Failed to send assessment", description: err.message, variant: "destructive" })
@@ -345,6 +346,7 @@ export default function CandidateDetailPage() {
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-semibold text-foreground">{candidate.name}</h1>
               <StageBadge stage={currentStage || candidate.stage} />
+              <IntegrityBadge report={candidate.integrity} />
               {!isAiReviewed && candidate.resumeParsed && (
                 <Badge variant="secondary" className="bg-amber-500/10 text-amber-700 border-amber-500/20">
                   <AlertTriangle className="h-3 w-3 mr-1" /> Needs Review
@@ -622,6 +624,9 @@ export default function CandidateDetailPage() {
 
             {/* Sidebar */}
             <div className="space-y-6">
+              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+                <IntegrityReportCard report={candidate.integrity} />
+              </motion.div>
               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
                 <Card className="border-border/50">
                   <CardHeader><CardTitle className="text-lg">Snapshot</CardTitle></CardHeader>

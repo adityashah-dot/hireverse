@@ -1,16 +1,14 @@
-'use client'
+﻿'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { CheckCircle, Star } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 
-export default function AIInterviewCompletePage({ params }: { params: Promise<{ sessionId: string }> }) {
-  const unwrappedParams = React.use(params)
+function AIInterviewCompleteContent({ sessionId }: { sessionId: string }) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const sessionId = unwrappedParams.sessionId
   const reason = searchParams.get('reason')
 
   const [result, setResult] = useState<{ finalScore?: number; status?: string } | null>(null)
@@ -82,13 +80,12 @@ export default function AIInterviewCompletePage({ params }: { params: Promise<{ 
           <div className="bg-blue-50 rounded-xl p-4 text-left space-y-2">
             <p className="text-sm font-semibold text-blue-800">What happens next?</p>
             <ul className="text-sm text-blue-700 space-y-1">
-              <li>• Your answers have been transcribed and scored by AI</li>
-              <li>• Results are sent to the hiring team for review</li>
-              <li>• You will hear back via email about next steps</li>
+              <li>- Your answers have been transcribed and scored by AI</li>
+              <li>- Results are sent to the hiring team for review</li>
+              <li>- You will hear back via email about next steps</li>
             </ul>
           </div>
 
-          <p className="text-3xl">🎉</p>
           <p className="text-sm text-gray-400">
             Good luck! The hiring team will be in touch shortly.
           </p>
@@ -102,5 +99,14 @@ export default function AIInterviewCompletePage({ params }: { params: Promise<{ 
         </CardContent>
       </Card>
     </div>
+  )
+}
+
+export default function AIInterviewCompletePage({ params }: { params: Promise<{ sessionId: string }> }) {
+  const unwrappedParams = React.use(params)
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center p-4">Loading...</div>}>
+      <AIInterviewCompleteContent sessionId={unwrappedParams.sessionId} />
+    </Suspense>
   )
 }
