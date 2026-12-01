@@ -2,11 +2,25 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { signIn } from "next-auth/react"
+import { signIn, getProviders } from "next-auth/react"
+import { OAUTH_ONLY_ACCOUNT } from "@/lib/auth-messages"
+
+// Messages for the ?error= codes NextAuth (and lib/auth.ts) redirect back with.
+const OAUTH_ERRORS: Record<string, string> = {
+  OAuthSignin: "Couldn't start sign-in with that provider. Please try again.",
+  OAuthCallback: "Sign-in with that provider failed. Please try again.",
+  OAuthCreateAccount: "We couldn't create your account. Please try again or use email sign-up.",
+  OAuthAccountNotLinked: "This email is already linked to another sign-in method.",
+  OAuthNoEmail: "Your account doesn't share an email address. Make your email public on GitHub or use another method.",
+  OAuthEmailNotVerified: "Please verify your email address with Google first, then try again.",
+  AccessDenied: "Sign-in was cancelled or not allowed.",
+  Configuration: "Sign-in is not configured correctly. Please contact support.",
+  default: "Sign-in failed. Please try again.",
+}
 import { Eye, EyeOff, ClipboardCheck, ArrowRight, AlertCircle, Chrome, Github } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -28,8 +42,21 @@ export default function SignInPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
+  // Only providers configured on the server (GOOGLE_CLIENT_ID / GITHUB_ID set) are shown.
+  const [oauthProviders, setOauthProviders] = useState<string[]>([])
+
+  useEffect(() => {
+    getProviders()
+      .then((providers) => setOauthProviders(Object.keys(providers || {}).filter((id) => id !== "credentials")))
+      .catch(() => setOauthProviders([]))
+
+    // NextAuth sends users back here with ?error=<code> when OAuth sign-in fails.
+    const code = new URLSearchParams(window.location.search).get("error")
+    if (code) setError(OAUTH_ERRORS[code] || OAUTH_ERRORS.default)
+  }, [])
 
   const handleOAuthSignIn = (provider: string) => {
+    setError(null)
     signIn(provider, { callbackUrl: '/dashboard' })
   }
 
@@ -44,7 +71,7 @@ export default function SignInPage() {
     })
     setIsLoading(false)
     if (res?.error) {
-      setError("Invalid email or password")
+      setError(res.error === OAUTH_ONLY_ACCOUNT ? OAUTH_ONLY_ACCOUNT : "Invalid email or password")
     } else {
       router.push("/dashboard")
       router.refresh()
@@ -208,25 +235,33 @@ export default function SignInPage() {
                 </div>
               )}
 
-              <div className="relative my-6">
-                <div className="absolute inset-0 flex items-center">
-                  <span className="w-full border-t" />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-background px-2 text-muted-foreground">or continue with</span>
-                </div>
-              </div>
+              {oauthProviders.length > 0 && (
+                <>
+                  <div className="relative my-6">
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t" />
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                      <span className="bg-background px-2 text-muted-foreground">or continue with</span>
+                    </div>
+                  </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <Button variant="outline" className="h-11" onClick={() => handleOAuthSignIn('google')}>
-                  <Chrome className="mr-2 h-4 w-4" />
-                  Google
-                </Button>
-                <Button variant="outline" className="h-11" onClick={() => handleOAuthSignIn('github')}>
-                  <Github className="mr-2 h-4 w-4" />
-                  GitHub
-                </Button>
-              </div>
+                  <div className={oauthProviders.length > 1 ? "grid grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
+                    {oauthProviders.includes("google") && (
+                      <Button variant="outline" className="h-11" onClick={() => handleOAuthSignIn("google")}>
+                        <Chrome className="mr-2 h-4 w-4" />
+                        Google
+                      </Button>
+                    )}
+                    {oauthProviders.includes("github") && (
+                      <Button variant="outline" className="h-11" onClick={() => handleOAuthSignIn("github")}>
+                        <Github className="mr-2 h-4 w-4" />
+                        GitHub
+                      </Button>
+                    )}
+                  </div>
+                </>
+              )}
 
               <div className="mt-4 text-center text-sm text-muted-foreground">
                 Don&apos;t have an account?{" "}

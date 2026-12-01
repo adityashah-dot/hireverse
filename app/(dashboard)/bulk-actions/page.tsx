@@ -59,7 +59,7 @@ export default function BulkActionsPage() {
     try {
       if (action === "Schedule Assessment") {
         await Promise.all(
-          selectedCandidates.map((id) => assessmentsApi.send({ candidateId: id, expiresInHours: 48 }))
+          selectedCandidates.map((id) => assessmentsApi.send({ candidateId: id }))
         )
         toast({ title: "Assessments sent", description: `Sent to ${selectedCandidates.length} candidate(s)` })
       } else if (action === "Reject") {

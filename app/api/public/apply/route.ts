@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { generateFileKey, getContentType } from '@/lib/file-utils'
 import { withRateLimit } from '@/lib/rate-limit'
 import { notifyNewApplication } from '@/lib/webhook'
+import { companySender } from '@/lib/email'
 import path from 'path'
 import fs from 'fs/promises'
 
@@ -67,7 +68,14 @@ async function handler(req: NextRequest) {
 
     const job = await prisma.job.findFirst({
       where: { id: jobId, status: 'ACTIVE' },
-      include: { company: true },
+      include: {
+        company: {
+          include: {
+            settings: true,
+            users: { where: { role: 'ADMIN' }, take: 1, select: { email: true, name: true } },
+          },
+        },
+      },
     })
     if (!job) {
       return NextResponse.json(
@@ -152,11 +160,25 @@ async function handler(req: NextRequest) {
     }
 
     await safeQueueEmail('application-received', {
+      ...companySender(job.company.settings, job.company.name),
       to: email,
       candidateName: name,
       jobTitle: job.title,
       companyName: job.company.name,
     })
+
+    // Settings → Notifications → "New applications": email the company admin.
+    const admin = job.company.users[0]
+    if (admin?.email && (job.company.settings?.notifyOnNewApplication ?? true)) {
+      await safeQueueEmail('new-application', {
+        to: admin.email,
+        recruiterName: admin.name || 'there',
+        candidateName: name,
+        candidateEmail: email,
+        jobTitle: job.title,
+        candidateUrl: `${process.env.APP_URL || ''}/candidates/${candidate.id}`,
+      })
+    }
 
     notifyNewApplication({
       candidateName: name,

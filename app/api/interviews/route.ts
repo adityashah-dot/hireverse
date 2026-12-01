@@ -147,7 +147,7 @@ export async function POST(req: NextRequest) {
 
     // Extract candidate skills and job context for AI question generation
     const parsedResume = candidate.resumeParsed as any
-    const candidateSkills: string[] = parsedResume?.skills ?? candidate.skills ?? []
+    const candidateSkills: string[] = parsedResume?.skills ?? []
     const requiredSkills: string[] = (candidate.job as any).skills ?? []
     const experienceLevel: string = (candidate.job as any).experienceLevel ?? 'MID'
     const candidateYears: number | undefined = parsedResume?.totalYearsExperience ?? undefined
@@ -181,7 +181,13 @@ export async function POST(req: NextRequest) {
 
       const preGenRes = await fetch(`${AI_SERVICE_URL}/api/interview/pregenerate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          // Required by the AI service whenever AI_SERVICE_AUTH_SECRET is set (always in production)
+          ...(process.env.AI_SERVICE_AUTH_SECRET
+            ? { Authorization: `Bearer ${process.env.AI_SERVICE_AUTH_SECRET}` }
+            : {}),
+        },
         body: JSON.stringify({
           interview_id: interview.id,
           position: candidate.job.title,

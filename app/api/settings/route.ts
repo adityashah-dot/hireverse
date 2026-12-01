@@ -12,8 +12,12 @@ const updateSettingsSchema = z.object({
   defaultAssessmentDuration: z.number().min(10).max(180).optional(),
   assessmentLinkExpiryDays: z.number().min(1).max(7).optional(),
   passingScore: z.number().min(1).max(100).optional(),
-  senderName: z.string().optional(),
-  replyToEmail: z.string().email().optional(),
+  senderName: z.string().max(80).optional(),
+  // Empty string clears the reply-to (stored as null).
+  replyToEmail: z
+    .union([z.string().email('Reply-to must be a valid email'), z.literal('')])
+    .optional()
+    .transform((v) => (v === '' ? null : v)),
   notifyOnNewApplication: z.boolean().optional(),
   notifyOnAssessmentComplete: z.boolean().optional(),
   weeklyReportEnabled: z.boolean().optional(),

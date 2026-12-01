@@ -22,6 +22,8 @@ export default function ApplyPage({ params }: { params: Promise<{ jobId: string 
   const [job, setJob] = useState<any>(null)
   const [jobLoading, setJobLoading] = useState(true)
   const [jobError, setJobError] = useState<string | null>(null)
+  // Back-links go to this job's own company careers page.
+  const careersHref = job?.company?.slug ? `/careers/${job.company.slug}` : "/careers"
 
   useEffect(() => {
     publicApi.getJob(jobId)
@@ -64,7 +66,7 @@ export default function ApplyPage({ params }: { params: Promise<{ jobId: string 
           <h1 className="text-2xl font-bold mb-2">Job not found</h1>
           <p className="text-muted-foreground mb-4">{jobError}</p>
           <Button asChild>
-            <Link href="/careers">View all positions</Link>
+            <Link href={careersHref}>View all positions</Link>
           </Button>
         </div>
       </div>
@@ -143,7 +145,7 @@ export default function ApplyPage({ params }: { params: Promise<{ jobId: string 
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
                 <Button asChild>
-                  <Link href="/careers">View More Positions</Link>
+                  <Link href={careersHref}>View More Positions</Link>
                 </Button>
                 <Button variant="outline" asChild>
                   <Link href="/">Back to Home</Link>
@@ -155,7 +157,7 @@ export default function ApplyPage({ params }: { params: Promise<{ jobId: string 
           <motion.div key="form" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div className="max-w-4xl mx-auto px-6 py-8">
               <Button variant="ghost" className="mb-6 -ml-2" asChild>
-                <Link href="/careers">
+                <Link href={careersHref}>
                   <ArrowLeft className="w-4 h-4 mr-2" />
                   Back to all positions
                 </Link>

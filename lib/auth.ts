@@ -3,6 +3,8 @@ import CredentialsProvider from 'next-auth/providers/credentials'
 import GoogleProvider from 'next-auth/providers/google'
 import GitHubProvider from 'next-auth/providers/github'
 import { prisma } from '@/lib/prisma'
+import { createCompanyWithSettings } from '@/lib/company'
+import { OAUTH_ONLY_ACCOUNT } from '@/lib/auth-messages'
 import bcrypt from 'bcryptjs'
 import { NextRequest, NextResponse } from 'next/server'
 
@@ -36,6 +38,11 @@ export const authOptions: NextAuthOptions = {
 
         if (!user) {
           throw new Error('No user found with this email')
+        }
+
+        // OAuth-created accounts have no password hash.
+        if (!user.passwordHash) {
+          throw new Error(OAUTH_ONLY_ACCOUNT)
         }
 
         const isValid = await bcrypt.compare(credentials.password, user.passwordHash)
@@ -81,7 +88,15 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async signIn({ user, account, profile }) {
       // For OAuth logins (non-credentials), create user if they don't exist
-      if (account?.provider !== 'credentials' && user.email) {
+      if (account?.provider !== 'credentials') {
+        // Without an email we can't match or create an account (e.g. GitHub with a private email).
+        if (!user.email) return '/sign-in?error=OAuthNoEmail'
+
+        // Accounts are linked by email, so only trust addresses the provider has verified.
+        if (account?.provider === 'google' && (profile as any)?.email_verified === false) {
+          return '/sign-in?error=OAuthEmailNotVerified'
+        }
+
         const existingUser = await prisma.user.findUnique({
           where: { email: user.email },
           include: { company: true },
@@ -101,22 +116,21 @@ export const authOptions: NextAuthOptions = {
           return true
         }
 
-        // Auto-provision: create a personal company for the OAuth user
-        const company = await prisma.company.create({
-          data: {
-            name: user.name || user.email.split('@')[0],
-            slug: user.email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '-'),
-          },
-        })
+        // Auto-provision: a new company (unique slug + default settings) owned by this user.
+        // They can rename it in Settings → General.
+        const displayName = user.name || user.email.split('@')[0]
+        const company = await createCompanyWithSettings(displayName)
 
         const newUser = await prisma.user.create({
           data: {
             email: user.email,
-            name: user.name || '',
-            passwordHash: '', // OAuth users have no password
-            role: 'RECRUITER',
+            name: displayName,
+            passwordHash: '', // OAuth users have no password (credentials login always fails for them)
+            role: 'ADMIN', // sole member of their own company, same as email sign-up
             companyId: company.id,
             avatar: user.image,
+            emailVerified: new Date(),
+            lastLoginAt: new Date(),
           },
         })
 

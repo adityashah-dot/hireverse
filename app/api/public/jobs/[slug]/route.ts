@@ -33,7 +33,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
         applicationDeadline: true,
         publishedAt: true,
         totalApplications: true,
-        company: { select: { name: true, logo: true, website: true, industry: true } },
+        company: { select: { name: true, slug: true, logo: true, website: true, industry: true } },
       },
     })
 

@@ -4,6 +4,10 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
 }
 
+const dbUrl =
+  process.env.DATABASE_URL ||
+  'postgresql://postgres:postgres@localhost:5432/postgres?schema=public'
+
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
@@ -13,7 +17,7 @@ export const prisma =
         : ['error', 'warn'],
     datasources: {
       db: {
-        url: process.env.DATABASE_URL,
+        url: dbUrl,
       },
     },
   })

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { queueAssessmentGeneration } from '@/lib/queue'
+import { companySender } from '@/lib/email'
 import { z } from 'zod'
 import crypto from 'crypto'
 
@@ -33,8 +34,8 @@ export async function POST(req: NextRequest) {
     const {
       candidateId,
       questionCount = 20,
-      duration = 60,
-      expiresInHours = 24,
+      duration: requestedDuration,
+      expiresInHours: requestedExpiresInHours,
       customMessage,
       difficultyMix,
       focusTopics,
@@ -43,9 +44,15 @@ export async function POST(req: NextRequest) {
 
     const candidate = await prisma.candidate.findFirst({
       where: { id: candidateId, job: { companyId: user.companyId } },
-      include: { job: { include: { company: true } } },
+      include: { job: { include: { company: { include: { settings: true } } } } },
     })
     if (!candidate) return NextResponse.json({ error: 'Candidate not found' }, { status: 404 })
+
+    // Fall back to the company's Settings → Assessment Configuration defaults.
+    const companySettings = candidate.job.company.settings
+    const duration = requestedDuration ?? companySettings?.defaultAssessmentDuration ?? 60
+    const expiresInHours =
+      requestedExpiresInHours ?? (companySettings?.assessmentLinkExpiryDays ?? 1) * 24
 
     const pendingAssessment = await prisma.assessment.findFirst({
       where: {
@@ -105,6 +112,7 @@ export async function POST(req: NextRequest) {
       focusTopics,
       candidateContext,
       emailData: {
+        ...companySender(companySettings, candidate.job.company.name),
         to: candidate.email,
         candidateName: candidate.name,
         jobTitle: candidate.job.title,

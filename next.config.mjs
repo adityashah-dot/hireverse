@@ -1,7 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   typescript: {
-    ignoreBuildErrors: true,
+    // Keep false: type errors (e.g. ASI line-joining bugs) must fail the build.
+    ignoreBuildErrors: false,
   },
   images: {
     remotePatterns: [

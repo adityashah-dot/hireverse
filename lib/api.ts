@@ -157,7 +157,7 @@ export const analyticsApi = {
 export const publicApi = {
   listJobs: (params?: Record<string, string>) => {
     const qs = params ? '?' + new URLSearchParams(params).toString() : ''
-    return apiFetch<{ data: any[]; meta: any }>(`/api/public/jobs${qs}`)
+    return apiFetch<{ data: any[]; company: any; meta: any }>(`/api/public/jobs${qs}`)
   },
   getJob: (slug: string) =>
     apiFetch<{ data: any }>(`/api/public/jobs/${slug}`),

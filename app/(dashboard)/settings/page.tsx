@@ -1,8 +1,9 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import Link from "next/link"
 import { motion } from "framer-motion"
-import { Building2, Bell, Shield, UsersIcon, Trash2, Save, Mail, Copy, CheckCircle2 } from "lucide-react"
+import { Building2, Bell, Shield, UsersIcon, Trash2, Save, Mail, ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -10,71 +11,72 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { PageHeader } from "@/components/page-header"
 import { useToast } from "@/hooks/use-toast"
 import { settingsApi } from "@/lib/api"
+
+// Every control on this page is persisted via /api/settings and read by the app:
+// - Assessment defaults → /api/assessments/send (duration, link expiry) and submit (passing score)
+// - Notifications → recruiter emails in /api/public/apply and assessment / AI-interview completion
+// - Sender name / reply-to → candidate-facing emails (companySender in lib/email.ts)
+type SettingsState = {
+  companyName: string
+  companyWebsite: string
+  defaultAssessmentDuration: number
+  passingScore: number
+  assessmentLinkExpiryDays: number
+  notifyOnNewApplication: boolean
+  notifyOnAssessmentComplete: boolean
+  senderName: string
+  replyToEmail: string
+}
+
+const DEFAULTS: SettingsState = {
+  companyName: "",
+  companyWebsite: "",
+  defaultAssessmentDuration: 60,
+  passingScore: 70,
+  assessmentLinkExpiryDays: 1,
+  notifyOnNewApplication: true,
+  notifyOnAssessmentComplete: true,
+  senderName: "",
+  replyToEmail: "",
+}
 
 export default function SettingsPage() {
   const { toast } = useToast()
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
-  const [teamMembers, setTeamMembers] = useState<any[]>([])
   const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [isChangingPassword, setIsChangingPassword] = useState(false)
-  const [settings, setSettings] = useState({
-    companyName: "",
-    companyEmail: "",
-    companyWebsite: "",
-    companyIndustry: "",
-    companySize: "",
-    defaultAssessmentDuration: 60,
-    passingScore: 70,
-    assessmentLinkExpiryDays: 7,
-    notifyOnNewApplication: true,
-    notifyOnAssessmentComplete: true,
-    weeklyReportEnabled: false,
-    senderName: "",
-    replyToEmail: "",
-    emailNotifications: true,
-    candidateUpdates: true,
-    assessmentReminders: true,
-    weeklyReports: false,
-    twoFactorAuth: false,
-    sessionTimeout: "60",
-  })
+  const [settings, setSettings] = useState<SettingsState>(DEFAULTS)
+
+  const set = <K extends keyof SettingsState>(key: K, value: SettingsState[K]) =>
+    setSettings((prev) => ({ ...prev, [key]: value }))
 
   useEffect(() => {
-    settingsApi.get().then((res) => {
-      const company = res.data
-      const s = company?.settings
-      setSettings({
-        companyName: company?.name || "",
-        companyEmail: company?.email || "",
-        companyWebsite: company?.website || "",
-        companyIndustry: company?.industry || "",
-        companySize: company?.size || "",
-        defaultAssessmentDuration: s?.defaultAssessmentDuration ?? 60,
-        passingScore: s?.passingScore ?? 70,
-        assessmentLinkExpiryDays: s?.assessmentLinkExpiryDays ?? 7,
-        notifyOnNewApplication: s?.notifyOnNewApplication ?? true,
-        notifyOnAssessmentComplete: s?.notifyOnAssessmentComplete ?? true,
-        weeklyReportEnabled: s?.weeklyReportEnabled ?? false,
-        senderName: s?.senderName || "",
-        replyToEmail: s?.replyToEmail || "",
-        emailNotifications: s?.notifyOnNewApplication ?? true,
-        candidateUpdates: s?.notifyOnNewApplication ?? true,
-        assessmentReminders: s?.notifyOnAssessmentComplete ?? true,
-        weeklyReports: s?.weeklyReportEnabled ?? false,
-        twoFactorAuth: false,
-        sessionTimeout: "60",
+    settingsApi
+      .get()
+      .then((res) => {
+        const company = res.data
+        const s = company?.settings
+        setSettings({
+          companyName: company?.name || "",
+          companyWebsite: company?.website || "",
+          defaultAssessmentDuration: s?.defaultAssessmentDuration ?? DEFAULTS.defaultAssessmentDuration,
+          passingScore: s?.passingScore ?? DEFAULTS.passingScore,
+          assessmentLinkExpiryDays: s?.assessmentLinkExpiryDays ?? DEFAULTS.assessmentLinkExpiryDays,
+          notifyOnNewApplication: s?.notifyOnNewApplication ?? true,
+          notifyOnAssessmentComplete: s?.notifyOnAssessmentComplete ?? true,
+          senderName: s?.senderName && s.senderName !== "HireVerse Team" ? s.senderName : "",
+          replyToEmail: s?.replyToEmail || "",
+        })
       })
-      setTeamMembers(company?.users || [])
-    }).catch(() => {}).finally(() => setIsLoading(false))
-  }, [])
+      .catch(() => toast({ title: "Failed to load settings", variant: "destructive" }))
+      .finally(() => setIsLoading(false))
+  }, [toast])
 
   const handlePasswordChange = async () => {
     if (!currentPassword || !newPassword) {
@@ -115,16 +117,13 @@ export default function SettingsPage() {
       await settingsApi.update({
         companyName: settings.companyName,
         companyWebsite: settings.companyWebsite,
-        companyIndustry: settings.companyIndustry,
-        companySize: settings.companySize,
-        defaultAssessmentDuration: settings.defaultAssessmentDuration,
-        passingScore: settings.passingScore,
-        assessmentLinkExpiryDays: settings.assessmentLinkExpiryDays,
+        defaultAssessmentDuration: Number(settings.defaultAssessmentDuration),
+        passingScore: Number(settings.passingScore),
+        assessmentLinkExpiryDays: Number(settings.assessmentLinkExpiryDays),
         notifyOnNewApplication: settings.notifyOnNewApplication,
         notifyOnAssessmentComplete: settings.notifyOnAssessmentComplete,
-        weeklyReportEnabled: settings.weeklyReportEnabled,
-        senderName: settings.senderName,
-        replyToEmail: settings.replyToEmail,
+        senderName: settings.senderName.trim() || "HireVerse Team",
+        replyToEmail: settings.replyToEmail.trim(),
       })
       toast({ title: "Settings saved", description: "Your changes have been saved successfully" })
     } catch (err: any) {
@@ -133,6 +132,15 @@ export default function SettingsPage() {
       setIsSaving(false)
     }
   }
+
+  const SaveButton = () => (
+    <div className="flex justify-end">
+      <Button onClick={handleSave} disabled={isSaving || isLoading}>
+        <Save className="mr-2 h-4 w-4" />
+        {isSaving ? "Saving..." : "Save Changes"}
+      </Button>
+    </div>
+  )
 
   return (
     <div className="space-y-8">
@@ -148,6 +156,10 @@ export default function SettingsPage() {
             <Bell className="h-4 w-4" />
             Notifications
           </TabsTrigger>
+          <TabsTrigger value="email" className="gap-2">
+            <Mail className="h-4 w-4" />
+            Email
+          </TabsTrigger>
           <TabsTrigger value="security" className="gap-2">
             <Shield className="h-4 w-4" />
             Security
@@ -156,19 +168,15 @@ export default function SettingsPage() {
             <UsersIcon className="h-4 w-4" />
             Team
           </TabsTrigger>
-          <TabsTrigger value="templates" className="gap-2">
-            <Mail className="h-4 w-4" />
-            Templates
-          </TabsTrigger>
         </TabsList>
 
-        {/* General Settings */}
+        {/* General */}
         <TabsContent value="general" className="space-y-6">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
             <Card>
               <CardHeader>
                 <CardTitle>Company Information</CardTitle>
-                <CardDescription>Update your company details and branding</CardDescription>
+                <CardDescription>Shown to candidates on your careers page and in emails</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2">
@@ -176,16 +184,8 @@ export default function SettingsPage() {
                   <Input
                     id="companyName"
                     value={settings.companyName}
-                    onChange={(e) => setSettings({ ...settings, companyName: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="companyEmail">Company Email</Label>
-                  <Input
-                    id="companyEmail"
-                    type="email"
-                    value={settings.companyEmail}
-                    onChange={(e) => setSettings({ ...settings, companyEmail: e.target.value })}
+                    disabled={isLoading}
+                    onChange={(e) => set("companyName", e.target.value)}
                   />
                 </div>
                 <div className="space-y-2">
@@ -193,17 +193,11 @@ export default function SettingsPage() {
                   <Input
                     id="companyWebsite"
                     type="url"
+                    placeholder="https://example.com"
                     value={settings.companyWebsite}
-                    onChange={(e) => setSettings({ ...settings, companyWebsite: e.target.value })}
+                    disabled={isLoading}
+                    onChange={(e) => set("companyWebsite", e.target.value)}
                   />
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label>Company Logo</Label>
-                    <p className="text-sm text-muted-foreground">Upload your company logo (max 2MB)</p>
-                  </div>
-                  <Button variant="outline">Upload Logo</Button>
                 </div>
               </CardContent>
             </Card>
@@ -213,102 +207,154 @@ export default function SettingsPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Assessment Configuration</CardTitle>
-                <CardDescription>Configure default assessment settings</CardDescription>
+                <CardDescription>Defaults used whenever you send an assessment without choosing otherwise</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="assessmentDuration">Default Assessment Duration (minutes)</Label>
-                  <Input id="assessmentDuration" type="number" defaultValue="60" />
+                  <Label htmlFor="assessmentDuration">Default Assessment Duration (minutes, 10–180)</Label>
+                  <Input
+                    id="assessmentDuration"
+                    type="number"
+                    min={10}
+                    max={180}
+                    value={settings.defaultAssessmentDuration}
+                    disabled={isLoading}
+                    onChange={(e) => set("defaultAssessmentDuration", Number(e.target.value))}
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="passingScore">Minimum Passing Score (%)</Label>
-                  <Input id="passingScore" type="number" defaultValue="70" />
+                  <Input
+                    id="passingScore"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={settings.passingScore}
+                    disabled={isLoading}
+                    onChange={(e) => set("passingScore", Number(e.target.value))}
+                  />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="assessmentExpiry">Assessment Link Expiry (days)</Label>
-                  <Input id="assessmentExpiry" type="number" defaultValue="7" />
+                  <Label htmlFor="assessmentExpiry">Assessment Link Expiry (days, 1–7)</Label>
+                  <Input
+                    id="assessmentExpiry"
+                    type="number"
+                    min={1}
+                    max={7}
+                    value={settings.assessmentLinkExpiryDays}
+                    disabled={isLoading}
+                    onChange={(e) => set("assessmentLinkExpiryDays", Number(e.target.value))}
+                  />
                 </div>
               </CardContent>
             </Card>
           </motion.div>
 
-          <div className="flex justify-end">
-            <Button onClick={handleSave}>
-              <Save className="mr-2 h-4 w-4" />
-              Save Changes
-            </Button>
-          </div>
+          <SaveButton />
         </TabsContent>
 
-        {/* Notifications Settings */}
+        {/* Notifications */}
         <TabsContent value="notifications" className="space-y-6">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
             <Card>
               <CardHeader>
                 <CardTitle>Email Notifications</CardTitle>
-                <CardDescription>Manage how you receive notifications</CardDescription>
+                <CardDescription>Emails sent to your company admin</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
-                    <Label>All Email Notifications</Label>
-                    <p className="text-sm text-muted-foreground">Receive all email notifications</p>
+                    <Label>New applications</Label>
+                    <p className="text-sm text-muted-foreground">Email me when a candidate applies to one of our jobs</p>
                   </div>
                   <Switch
-                    checked={settings.emailNotifications}
-                    onCheckedChange={(checked) => setSettings({ ...settings, emailNotifications: checked })}
+                    checked={settings.notifyOnNewApplication}
+                    disabled={isLoading}
+                    onCheckedChange={(checked) => set("notifyOnNewApplication", checked)}
                   />
                 </div>
                 <Separator />
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
-                    <Label>Candidate Updates</Label>
-                    <p className="text-sm text-muted-foreground">Notify when candidates move through stages</p>
+                    <Label>Assessments &amp; AI interviews completed</Label>
+                    <p className="text-sm text-muted-foreground">Email me the score when a candidate finishes</p>
                   </div>
                   <Switch
-                    checked={settings.candidateUpdates}
-                    onCheckedChange={(checked) => setSettings({ ...settings, candidateUpdates: checked })}
-                  />
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label>Assessment Reminders</Label>
-                    <p className="text-sm text-muted-foreground">Remind candidates about pending assessments</p>
-                  </div>
-                  <Switch
-                    checked={settings.assessmentReminders}
-                    onCheckedChange={(checked) => setSettings({ ...settings, assessmentReminders: checked })}
-                  />
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label>Weekly Reports</Label>
-                    <p className="text-sm text-muted-foreground">Receive weekly hiring analytics reports</p>
-                  </div>
-                  <Switch
-                    checked={settings.weeklyReports}
-                    onCheckedChange={(checked) => setSettings({ ...settings, weeklyReports: checked })}
+                    checked={settings.notifyOnAssessmentComplete}
+                    disabled={isLoading}
+                    onCheckedChange={(checked) => set("notifyOnAssessmentComplete", checked)}
                   />
                 </div>
               </CardContent>
             </Card>
           </motion.div>
 
-          <div className="flex justify-end">
-            <Button onClick={handleSave}>
-              <Save className="mr-2 h-4 w-4" />
-              Save Changes
-            </Button>
-          </div>
+          <SaveButton />
         </TabsContent>
 
-        {/* Security Settings */}
+        {/* Email */}
+        <TabsContent value="email" className="space-y-6">
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+            <Card>
+              <CardHeader>
+                <CardTitle>Candidate Email Settings</CardTitle>
+                <CardDescription>How emails to candidates appear in their inbox</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-2">
+                  <Label htmlFor="senderName">Sender Name</Label>
+                  <Input
+                    id="senderName"
+                    placeholder={settings.companyName ? `${settings.companyName} Hiring Team` : "Your Company Hiring Team"}
+                    value={settings.senderName}
+                    disabled={isLoading}
+                    onChange={(e) => set("senderName", e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">Leave empty to use “{settings.companyName || "Company"} Hiring Team”.</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="replyTo">Reply-To Email</Label>
+                  <Input
+                    id="replyTo"
+                    type="email"
+                    placeholder="hiring@yourcompany.com"
+                    value={settings.replyToEmail}
+                    disabled={isLoading}
+                    onChange={(e) => set("replyToEmail", e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">When candidates reply to an email, it goes to this address.</p>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+            <Card>
+              <CardHeader>
+                <CardTitle>Email Templates</CardTitle>
+                <CardDescription>Create and edit the templates you send to candidates</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button variant="outline" asChild>
+                  <Link href="/email-templates">
+                    Manage email templates
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          </motion.div>
+
+          <SaveButton />
+        </TabsContent>
+
+        {/* Security */}
         <TabsContent value="security" className="space-y-6">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
             <Card>
               <CardHeader>
-                <CardTitle>Password & Authentication</CardTitle>
-                <CardDescription>Manage your password and security settings</CardDescription>
+                <CardTitle>Change Password</CardTitle>
+                <CardDescription>Update the password you use to sign in</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2">
@@ -326,35 +372,6 @@ export default function SettingsPage() {
                 <Button onClick={handlePasswordChange} disabled={isChangingPassword}>
                   {isChangingPassword ? "Changing..." : "Change Password"}
                 </Button>
-                <Separator />
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label>Two-Factor Authentication</Label>
-                    <p className="text-sm text-muted-foreground">Add an extra layer of security to your account</p>
-                  </div>
-                  <Switch
-                    checked={settings.twoFactorAuth}
-                    onCheckedChange={(checked) => setSettings({ ...settings, twoFactorAuth: checked })}
-                  />
-                </div>
-                <Separator />
-                <div className="space-y-2">
-                  <Label htmlFor="sessionTimeout">Session Timeout (minutes)</Label>
-                  <Select
-                    value={settings.sessionTimeout}
-                    onValueChange={(value) => setSettings({ ...settings, sessionTimeout: value })}
-                  >
-                    <SelectTrigger id="sessionTimeout">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="15">15 minutes</SelectItem>
-                      <SelectItem value="30">30 minutes</SelectItem>
-                      <SelectItem value="60">1 hour</SelectItem>
-                      <SelectItem value="120">2 hours</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
               </CardContent>
             </Card>
           </motion.div>
@@ -379,228 +396,26 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </motion.div>
-
-          <div className="flex justify-end">
-            <Button onClick={handleSave}>
-              <Save className="mr-2 h-4 w-4" />
-              Save Changes
-            </Button>
-          </div>
         </TabsContent>
 
-        {/* Team Settings */}
+        {/* Team */}
         <TabsContent value="team" className="space-y-6">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
             <Card>
               <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle>Team Members</CardTitle>
-                    <CardDescription>Manage who has access to your workspace</CardDescription>
-                  </div>
-                  <Button>
-                    <UsersIcon className="mr-2 h-4 w-4" />
-                    Invite Member
-                  </Button>
-                </div>
+                <CardTitle>Team Members</CardTitle>
+                <CardDescription>Invite teammates, change their roles, or remove access</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  {teamMembers.map((member, index) => (
-                    <motion.div
-                      key={member.id}
-                      initial={{ opacity: 0, x: -20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: index * 0.1 }}
-                      className="flex items-center justify-between p-4 rounded-xl border border-border hover:border-primary/30 transition-colors"
-                    >
-                      <div className="flex items-center gap-4">
-                        <Avatar className="h-10 w-10">
-                          <AvatarFallback className="bg-primary/10 text-primary">
-                            {member.name
-                              .split(" ")
-                              .map((n: string) => n[0])
-                              .join("")}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="font-medium text-foreground">{member.name}</p>
-                          <p className="text-sm text-muted-foreground">{member.email}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <Select defaultValue={member.role.toLowerCase()}>
-                          <SelectTrigger className="w-36">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="admin">Admin</SelectItem>
-                            <SelectItem value="recruiter">Recruiter</SelectItem>
-                            <SelectItem value="hiring manager">Hiring Manager</SelectItem>
-                            <SelectItem value="viewer">Viewer</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <Button variant="ghost" size="icon">
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
-                    </motion.div>
-                  ))}
-                </div>
+                <Button variant="outline" asChild>
+                  <Link href="/team">
+                    Manage team
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Link>
+                </Button>
               </CardContent>
             </Card>
           </motion.div>
-
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-            <Card>
-              <CardHeader>
-                <CardTitle>Role Permissions</CardTitle>
-                <CardDescription>Configure what each role can access</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="grid grid-cols-4 gap-4 pb-2 border-b border-border">
-                    <div className="font-medium text-sm">Permission</div>
-                    <div className="text-center text-sm font-medium">Admin</div>
-                    <div className="text-center text-sm font-medium">Recruiter</div>
-                    <div className="text-center text-sm font-medium">Manager</div>
-                  </div>
-                  {[
-                    { name: "View candidates", admin: true, recruiter: true, manager: true },
-                    { name: "Edit candidates", admin: true, recruiter: true, manager: false },
-                    { name: "Schedule assessments", admin: true, recruiter: true, manager: true },
-                    { name: "View reports", admin: true, recruiter: true, manager: true },
-                    { name: "Manage team", admin: true, recruiter: false, manager: false },
-                    { name: "Change settings", admin: true, recruiter: false, manager: false },
-                  ].map((permission, index) => (
-                    <motion.div
-                      key={permission.name}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ delay: index * 0.05 }}
-                      className="grid grid-cols-4 gap-4 py-3"
-                    >
-                      <div className="text-sm text-foreground">{permission.name}</div>
-                      <div className="flex justify-center">
-                        <Switch checked={permission.admin} disabled />
-                      </div>
-                      <div className="flex justify-center">
-                        <Switch checked={permission.recruiter} />
-                      </div>
-                      <div className="flex justify-center">
-                        <Switch checked={permission.manager} />
-                      </div>
-                    </motion.div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-
-          <div className="flex justify-end">
-            <Button onClick={handleSave}>
-              <Save className="mr-2 h-4 w-4" />
-              Save Changes
-            </Button>
-          </div>
-        </TabsContent>
-
-        {/* Email Templates Settings */}
-        <TabsContent value="templates" className="space-y-6">
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle>Email Templates</CardTitle>
-                    <CardDescription>Manage email templates for candidate communication</CardDescription>
-                  </div>
-                  <Button>
-                    <Mail className="mr-2 h-4 w-4" />
-                    Create Template
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {[
-                    { name: "Interview Invitation", category: "Interview", usageCount: 45 },
-                    { name: "Assessment Link", category: "Assessment", usageCount: 38 },
-                    { name: "Offer Letter", category: "Offer", usageCount: 12 },
-                    { name: "Application Received", category: "Application", usageCount: 156 },
-                    { name: "Rejection - Polite", category: "Rejection", usageCount: 28 },
-                  ].map((template, index) => (
-                    <motion.div
-                      key={template.name}
-                      initial={{ opacity: 0, x: -20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: index * 0.1 }}
-                      className="flex items-center justify-between p-4 rounded-xl border border-border hover:border-primary/30 transition-colors"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                          <Mail className="h-5 w-5 text-primary" />
-                        </div>
-                        <div>
-                          <p className="font-medium text-foreground">{template.name}</p>
-                          <p className="text-sm text-muted-foreground">{template.category} • Used {template.usageCount} times</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Button variant="outline" size="sm">
-                          Edit
-                        </Button>
-                        <Button variant="ghost" size="icon">
-                          <Copy className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </motion.div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-            <Card>
-              <CardHeader>
-                <CardTitle>Email Settings</CardTitle>
-                <CardDescription>Configure email delivery preferences</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-2">
-                  <Label htmlFor="senderName">Sender Name</Label>
-                  <Input id="senderName" defaultValue="TechCorp Hiring Team" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="replyTo">Reply-To Email</Label>
-                  <Input id="replyTo" type="email" defaultValue="hr@techcorp.com" />
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label>Include Company Logo</Label>
-                    <p className="text-sm text-muted-foreground">Add your logo to email headers</p>
-                  </div>
-                  <Switch defaultChecked />
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label>Email Tracking</Label>
-                    <p className="text-sm text-muted-foreground">Track when candidates open emails</p>
-                  </div>
-                  <Switch defaultChecked />
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-
-          <div className="flex justify-end">
-            <Button onClick={handleSave}>
-              <Save className="mr-2 h-4 w-4" />
-              Save Changes
-            </Button>
-          </div>
         </TabsContent>
       </Tabs>
     </div>

@@ -107,7 +107,7 @@ export default function AssessmentsClient({ initialCandidates, initialJobs, init
         candidateId: selectedCandidate,
         questionCount,
         duration,
-        expiresInHours: 48,
+        // link expiry comes from company settings
         useCandidateContext,
         focusTopics: focusTopics.length > 0 ? focusTopics : undefined,
         difficultyMix: difficultyMixPayload,

@@ -9,7 +9,7 @@ declare module 'next-auth' {
       role: string
       companyId: string
       companyName: string
-      avatar?: string
+      avatar?: string | null
     }
   }
 
@@ -20,7 +20,7 @@ declare module 'next-auth' {
     role: string
     companyId: string
     companyName: string
-    avatar?: string
+    avatar?: string | null
   }
 }
 
@@ -30,6 +30,6 @@ declare module 'next-auth/jwt' {
     role: string
     companyId: string
     companyName: string
-    avatar?: string
+    avatar?: string | null
   }
 }

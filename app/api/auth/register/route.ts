@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { withRateLimit } from '@/lib/rate-limit'
+import { createCompanyWithSettings } from '@/lib/company'
 
 const registerSchema = z.object({
   email: z.string().email(),
@@ -23,21 +24,7 @@ async function handler(req: NextRequest) {
 
     const passwordHash = await bcrypt.hash(password, 12)
 
-    const slug = companyName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '')
-      + '-' + Date.now().toString(36)
-
-    const company = await prisma.company.create({
-      data: {
-        name: companyName,
-        slug,
-        settings: {
-          create: {},
-        },
-      },
-    })
+    const company = await createCompanyWithSettings(companyName)
 
     const user = await prisma.user.create({
       data: {

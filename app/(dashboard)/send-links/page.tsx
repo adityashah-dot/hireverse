@@ -126,7 +126,7 @@ function SendLinksContent() {
         candidateId,
         questionCount: template?.questions || assessmentConfig.questionCount,
         duration: template?.duration || assessmentConfig.duration,
-        expiresInHours: 48,
+        // link expiry comes from company settings
         customMessage: "You have been invited to take a technical assessment.",
         useCandidateContext: assessmentConfig.useCandidateContext,
         focusTopics: focusTopics.length > 0 ? focusTopics : undefined,
@@ -162,7 +162,7 @@ function SendLinksContent() {
               candidateId,
               questionCount: template?.questions || assessmentConfig.questionCount,
               duration: template?.duration || assessmentConfig.duration,
-              expiresInHours: 48,
+              // link expiry comes from company settings
               customMessage: `You have been invited to take a technical assessment.`,
               useCandidateContext: assessmentConfig.useCandidateContext,
               focusTopics: focusTopics.length > 0 ? focusTopics : undefined,
