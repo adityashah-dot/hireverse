@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1584" height="396" viewBox="0 0 1584 396"><defs>
+    <radialGradient id="glow" cx="0.85" cy="0.5" r="0.75">
+      <stop offset="0" stop-color="#10b981" stop-opacity="0.28"/>
+      <stop offset="0.55" stop-color="#10b981" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse">
+      <path d="M56 0H0V56" fill="none" stroke="#ffffff" stroke-opacity="0.045"/>
+    </pattern>
+  </defs>
+  <rect width="1584" height="396" fill="#0b0f12"/>
+  <rect width="1584" height="396" fill="url(#grid)"/>
+  <rect width="1584" height="396" fill="url(#glow)"/>
+    <text x="560" y="170" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="58" font-weight="700" letter-spacing="-1" text-anchor="start"><tspan fill="#f1f5f9">AI-verified shortlists</tspan></text>
+<text x="560" y="234.96" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="58" font-weight="700" letter-spacing="-1" text-anchor="start"><tspan fill="#10b981">for recruiters.</tspan></text>
+    <text x="560" y="290" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="400" letter-spacing="0" text-anchor="start"><tspan fill="#94a3b8">Resume matching · Proctored tests · AI voice interviews · Integrity reports</tspan></text></svg>

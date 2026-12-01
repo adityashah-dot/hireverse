@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><defs>
+    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.75">
+      <stop offset="0" stop-color="#10b981" stop-opacity="0.28"/>
+      <stop offset="0.55" stop-color="#10b981" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse">
+      <path d="M56 0H0V56" fill="none" stroke="#ffffff" stroke-opacity="0.045"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="720" fill="#0b0f12"/>
+  
+  <rect width="1280" height="720" fill="url(#glow)"/>
+    <rect x="340" y="240" width="140" height="140" rx="33.6" fill="#10b981"/>
+  <g transform="translate(368 268) scale(3.5)" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
+    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+    <path d="m9 14 2 2 4-4"/>
+  </g>
+  <text x="522" y="340.8" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="86.8" font-weight="700" fill="#f1f5f9" letter-spacing="-0.5">HireVerse</text>
+    <text x="640" y="470" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="34" font-weight="500" letter-spacing="0" text-anchor="middle"><tspan fill="#94a3b8">AI-verified shortlists for recruiters.</tspan></text></svg>

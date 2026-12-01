@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920"><defs>
+    <radialGradient id="glow" cx="0.3" cy="0" r="0.75">
+      <stop offset="0" stop-color="#10b981" stop-opacity="0.28"/>
+      <stop offset="0.55" stop-color="#10b981" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse">
+      <path d="M56 0H0V56" fill="none" stroke="#ffffff" stroke-opacity="0.045"/>
+    </pattern>
+  </defs>
+  <rect width="1080" height="1920" fill="#0b0f12"/>
+  <rect width="1080" height="1920" fill="url(#grid)"/>
+  <rect width="1080" height="1920" fill="url(#glow)"/>
+    <rect x="80" y="110" width="64" height="64" rx="15.36" fill="#10b981"/>
+  <g transform="translate(92.8 122.8) scale(1.5999999999999999)" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
+    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+    <path d="m9 14 2 2 4-4"/>
+  </g>
+  <text x="163.2" y="156.07999999999998" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="39.68" font-weight="700" fill="#f1f5f9" letter-spacing="-0.5">HireVerse</text>
+    <text x="80" y="380" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="86" font-weight="700" letter-spacing="-1" text-anchor="start"><tspan fill="#f1f5f9">A score is only</tspan></text>
+<text x="80" y="476.32" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="86" font-weight="700" letter-spacing="-1" text-anchor="start"><tspan fill="#f1f5f9">useful if you know</tspan></text>
+<text x="80" y="572.64" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="86" font-weight="700" letter-spacing="-1" text-anchor="start"><tspan fill="#10b981">it was earned.</tspan></text>
+    <text x="80" y="700" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="32" font-weight="400" letter-spacing="0" text-anchor="start"><tspan fill="#94a3b8">Every HireVerse test and AI interview comes</tspan></text>
+<text x="80" y="748" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="32" font-weight="400" letter-spacing="0" text-anchor="start"><tspan fill="#94a3b8">with an integrity report: tab switches, a second</tspan></text>
+<text x="80" y="796" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="32" font-weight="400" letter-spacing="0" text-anchor="start"><tspan fill="#94a3b8">person on camera, someone looking away.</tspan></text>
+    <g transform="translate(80 900) scale(1.65)">
+    <rect width="560" height="460" rx="24" fill="#141a1f" stroke="#262e35"/>
+    <text x="28" y="50" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="13" letter-spacing="1.2" font-weight="600" fill="#64748b">INTEGRITY REPORT</text>
+    <text x="28" y="96" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="22" font-weight="700" fill="#f1f5f9">Karan Shah · Senior React Developer</text>
+    <rect x="382" y="24" width="138.8" height="32" rx="16" fill="rgba(239,68,68,0.16)"/>
+    <path d="M398 33 l7 13 h-14 z" fill="none" stroke="#ef4444" stroke-width="2" stroke-linejoin="round"/>
+    <text x="412" y="45.4" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="600" fill="#ef4444">Needs review</text>
+    <rect x="24" y="128" width="512" height="56" rx="12" fill="#0f1519" stroke="#262e35"/>
+      <text x="44" y="161" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="12" letter-spacing="1" font-weight="600" fill="#64748b">TEST</text>
+      <rect x="138" y="140" width="32" height="32" rx="8" fill="rgba(245,158,11,0.16)"/>
+      <path d="M154 147 l8 15 h-16 z" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linejoin="round"/>
+      <text x="186" y="162" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="18" fill="#f1f5f9">Copy attempt blocked</text>
+<rect x="24" y="196" width="512" height="56" rx="12" fill="#0f1519" stroke="#262e35"/>
+      <text x="44" y="229" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="12" letter-spacing="1" font-weight="600" fill="#64748b">TEST</text>
+      <rect x="138" y="208" width="32" height="32" rx="8" fill="rgba(245,158,11,0.16)"/>
+      <path d="M154 215 l8 15 h-16 z" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linejoin="round"/>
+      <text x="186" y="230" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="18" fill="#f1f5f9">Switched to another tab 3 times</text>
+<rect x="24" y="264" width="512" height="56" rx="12" fill="#0f1519" stroke="#262e35"/>
+      <text x="44" y="297" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="12" letter-spacing="1" font-weight="600" fill="#64748b">INTERVIEW</text>
+      <rect x="138" y="276" width="32" height="32" rx="8" fill="rgba(239,68,68,0.16)"/>
+      <path d="M154 283 l8 15 h-16 z" fill="none" stroke="#ef4444" stroke-width="2" stroke-linejoin="round"/>
+      <text x="186" y="298" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="18" fill="#f1f5f9">Second person detected on camera</text>
+<rect x="24" y="332" width="512" height="56" rx="12" fill="#0f1519" stroke="#262e35"/>
+      <text x="44" y="365" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="12" letter-spacing="1" font-weight="600" fill="#64748b">INTERVIEW</text>
+      <rect x="138" y="344" width="32" height="32" rx="8" fill="rgba(245,158,11,0.16)"/>
+      <path d="M154 351 l8 15 h-16 z" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linejoin="round"/>
+      <text x="186" y="366" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="18" fill="#f1f5f9">Looking away from the screen</text>
+    <text x="28" y="434" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="15" fill="#94a3b8">You see what happened and when. The decision stays with your team.</text>
+  </g>
+    <rect x="80" y="1740" width="483.20000000000005" height="64" rx="32" fill="rgba(16,185,129,0.14)"/>
+    <path d="M102 1772 l8 8 l16 -16" fill="none" stroke="#10b981" stroke-width="3.84" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="142" y="1782.8" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif" font-size="30" font-weight="600" fill="#10b981">Free during early access</text></svg>
