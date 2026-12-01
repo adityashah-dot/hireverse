@@ -14,5 +14,19 @@ services:
       timeout: 5s
       retries: 5
 
+  # AI voice interview service (see ai-interview-service/DEPLOY.md)
+  ai-interview:
+    build: ./ai-interview-service
+    container_name: hireverse_ai_interview
+    ports:
+      - '8000:8000'
+    env_file:
+      - ./ai-interview-service/.env
+    environment:
+      # Local compose run: relax the production secret checks
+      APP_ENV: development
+      # The Next.js dev server runs on the host, not in compose
+      HIREVERSE_WEBHOOK_URL: http://host.docker.internal:3000/api/ai-interview/complete
+
 volumes:
   redis_data:

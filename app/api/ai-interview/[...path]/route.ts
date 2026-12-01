@@ -99,20 +99,22 @@ async function proxyRequest(
     const searchParams = request.nextUrl.searchParams.toString()
     const targetUrl = `${AI_SERVICE_URL}${targetPath}${searchParams ? '?' + searchParams : ''}`
 
-    // Forward the auth secret to the Python service
+    // Forward headers, excluding hop-by-hop headers and the browser's credentials:
+    // the candidate's cookies must not reach the Python service, and a client-supplied
+    // Authorization header must never replace the service secret.
     const forwardHeaders: Record<string, string> = {}
-    if (process.env.AI_SERVICE_AUTH_SECRET) {
-      forwardHeaders['authorization'] = `Bearer ${process.env.AI_SERVICE_AUTH_SECRET}`
-    }
-    
-    // Forward headers (excluding host and hop-by-hop headers)
-    const forbiddenHeaders = ['host', 'connection', 'transfer-encoding', 'keep-alive', 'content-length', 'expect']
-    
+    const forbiddenHeaders = ['host', 'connection', 'transfer-encoding', 'keep-alive', 'content-length', 'expect', 'cookie', 'authorization']
+
     request.headers.forEach((value, key) => {
       if (!forbiddenHeaders.includes(key.toLowerCase())) {
         forwardHeaders[key] = value
       }
     })
+
+    // Service-to-service auth (must match AI_SERVICE_AUTH_SECRET in ai-interview-service)
+    if (process.env.AI_SERVICE_AUTH_SECRET) {
+      forwardHeaders['authorization'] = `Bearer ${process.env.AI_SERVICE_AUTH_SECRET}`
+    }
 
     let body: BodyInit | undefined
     if (method !== 'GET' && method !== 'HEAD') {

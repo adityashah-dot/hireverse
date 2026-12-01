@@ -11,6 +11,7 @@ import copy
 import uuid
 import base64
 import hashlib
+import hmac
 import tempfile
 import asyncio
 import shutil
@@ -42,12 +43,13 @@ def verify_service_auth(request: Request):
     The Next.js proxy must include Authorization: Bearer <AI_SERVICE_AUTH_SECRET>
     Health check is exempt.
     """
-    # Skip auth if no secret is configured (development fallback)
+    # Skip auth if no secret is configured (development only — startup refuses
+    # to run without one when APP_ENV=production, see config.validate_production_config)
     if not config.AI_SERVICE_AUTH_SECRET:
         return True
     auth_header = request.headers.get("Authorization", "")
     expected = f"Bearer {config.AI_SERVICE_AUTH_SECRET}"
-    if not auth_header or auth_header != expected:
+    if not auth_header or not hmac.compare_digest(auth_header.encode(), expected.encode()):
         raise HTTPException(status_code=401, detail="Unauthorized")
     return True
 
@@ -63,7 +65,8 @@ def get_yolo_model():
         with _yolo_lock:
             if _yolo_model is None:
                 from ultralytics import YOLO
-                _yolo_model = YOLO("yolov8n-pose.pt")
+                # Baked into the Docker image at build time (see Dockerfile).
+                _yolo_model = YOLO(os.environ.get("YOLO_MODEL_PATH", "yolov8n-pose.pt"))
     return _yolo_model
 
 
@@ -110,6 +113,7 @@ import config
 from utils import analyze_response_llm, update_difficulty, calculate_final_score, generate_questions_from_jd, generate_followup_question
 from question_engine import load_existing_questions, choose_next_question
 from whisper_client import remote_whisper_client
+from rate_limit import RateLimitMiddleware
 
 # ==================== PYDANTIC MODELS ====================
 
@@ -446,7 +450,7 @@ async def finalize_interview_background(session_snapshot: dict):
         _delete_session_file(session_id)
 
 
-async def _estimate_attention_from_frames(session_dir: Path) -> float:
+async def _estimate_attention_from_frames(session_dir: Path) -> Optional[float]:
     """Count frames with no YOLO violations vs total sampled frames."""
     try:
         frames = sorted(session_dir.glob("frame_*.jpg"))
@@ -468,7 +472,8 @@ async def _estimate_attention_from_frames(session_dir: Path) -> float:
 
         return round((clean / len(sample)) * 100, 1)
     except Exception:
-        return 100.0
+        # Unknown, not perfect: HireVerse treats None as "no webcam data" in the integrity score.
+        return None
 
 
 async def _call_hireverse_webhook(results_data: dict):
@@ -547,10 +552,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Per-session + global request caps on the expensive endpoints (IS-ON-016).
+if os.environ.get("RATE_LIMIT_ENABLED", "true").lower() != "false":
+    app.add_middleware(RateLimitMiddleware)
+
 
 @app.on_event("startup")
 async def startup():
     print("🚀 HireVerse AI Interview Service starting...")
+    config.validate_production_config()
     # Load question pool on startup to validate
     pool = load_existing_questions(silent=True)
     if pool:
@@ -1169,7 +1179,9 @@ async def process_eye_frame(req: EyeDetectionFrameRequest, _auth=Depends(verify_
 
             ts = req.timestamp or datetime.now().isoformat()
             new_violations = []
-            for signal in signals:
+            # An empty frame (candidate left the camera) is a violation too, though it has no pose signal.
+            violation_signals = ["no_face"] if attention_status == "no_face" else signals
+            for signal in violation_signals:
                 violation_type = _SIGNAL_TO_VIOLATION.get(signal, signal)
                 new_violations.append({
                     "type": violation_type,

@@ -5,6 +5,7 @@ import re
 import json
 import os
 from typing import Optional
+from config import GROQ_LLM_MODEL
 
 try:
     from groq import Groq
@@ -145,7 +146,7 @@ Include exactly {question_count} objects."""
     for attempt in range(3):
         try:
             response = groq_client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
+                model=GROQ_LLM_MODEL,
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.7,
                 max_tokens=2500,
@@ -228,7 +229,7 @@ Output only the follow-up question, nothing else."""
 
     try:
         response = groq_client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model=GROQ_LLM_MODEL,
             messages=[{"role": "user", "content": prompt}],
             temperature=0.4,
             max_tokens=80,
@@ -315,7 +316,7 @@ Return ONLY valid JSON — no markdown, no text outside JSON:
                 raise RuntimeError("Groq client not initialized — check GROQ_API_KEY")
 
             response = groq_client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
+                model=GROQ_LLM_MODEL,
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.1,
                 max_tokens=600,

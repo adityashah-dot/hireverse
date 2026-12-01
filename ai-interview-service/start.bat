@@ -13,6 +13,9 @@ if not exist "venv" (
     venv\Scripts\pip install -r requirements.txt
 )
 
+REM Log messages contain emoji; force UTF-8 so redirected output doesn't crash on Windows
+set PYTHONUTF8=1
+
 REM Activate virtual environment and start server
 call venv\Scripts\activate
 echo Starting server...
