@@ -18,8 +18,10 @@ import {
   FileCheck,
   Calendar,
   Building,
+  ScanSearch,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { JobFormSheet, jobToFormValues } from "@/components/jobs/job-form-sheet"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -45,18 +47,6 @@ export default function JobDetailPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
   const [isEditOpen, setIsEditOpen] = useState(false)
-  const [isSavingEdit, setIsSavingEdit] = useState(false)
-  const [editJob, setEditJob] = useState({
-    title: "",
-    department: "",
-    location: "",
-    experienceLevel: "MID",
-    description: "",
-    skills: "",
-    requirements: "",
-    salaryMin: "",
-    salaryMax: "",
-  })
 
   useEffect(() => {
     const id = params.jobId as string
@@ -69,20 +59,6 @@ export default function JobDetailPage() {
       .finally(() => setIsLoading(false))
   }, [params.jobId])
 
-  useEffect(() => {
-    if (!job) return
-    setEditJob({
-      title: job.title || "",
-      department: job.department || "",
-      location: job.location || "",
-      experienceLevel: job.experienceLevel || "MID",
-      description: job.description || "",
-      skills: Array.isArray(job.skills) ? job.skills.join(", ") : "",
-      requirements: Array.isArray(job.requirements) ? job.requirements.join("\n") : "",
-      salaryMin: job.salaryMin ? String(job.salaryMin) : "",
-      salaryMax: job.salaryMax ? String(job.salaryMax) : "",
-    })
-  }, [job])
 
   if (isLoading) {
     return (
@@ -153,38 +129,6 @@ export default function JobDetailPage() {
     }
   }
 
-  const handleSaveEdit = async () => {
-    if (!editJob.title.trim()) {
-      toast({ title: "Title is required", variant: "destructive" })
-      return
-    }
-    if (editJob.description.trim().length < 50) {
-      toast({ title: "Description must be at least 50 characters", variant: "destructive" })
-      return
-    }
-
-    setIsSavingEdit(true)
-    try {
-      const res = await jobsApi.update(job.id, {
-        title: editJob.title.trim(),
-        department: editJob.department.trim(),
-        location: editJob.location.trim(),
-        experienceLevel: editJob.experienceLevel,
-        description: editJob.description.trim(),
-        skills: editJob.skills.split(",").map((s: string) => s.trim()).filter(Boolean),
-        requirements: editJob.requirements.split("\n").map((s: string) => s.trim()).filter(Boolean),
-        salaryMin: editJob.salaryMin ? parseInt(editJob.salaryMin) : undefined,
-        salaryMax: editJob.salaryMax ? parseInt(editJob.salaryMax) : undefined,
-      })
-      setJob(res.data)
-      setIsEditOpen(false)
-      toast({ title: "Job updated", description: "Changes saved successfully." })
-    } catch (err: any) {
-      toast({ title: "Failed to update job", description: err.message, variant: "destructive" })
-    } finally {
-      setIsSavingEdit(false)
-    }
-  }
 
   const candidateColumns = [
     {
@@ -315,6 +259,12 @@ export default function JobDetailPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <Button size="sm" asChild>
+            <Link href={`/jobs/${job.id}/screen`}>
+              <ScanSearch className="mr-2 h-4 w-4" />
+              Screen applicants
+            </Link>
+          </Button>
           <Button variant="outline" size="sm" onClick={handleShare}>
             <Share2 className="mr-2 h-4 w-4" />
             Share
@@ -467,73 +417,22 @@ export default function JobDetailPage() {
         </TabsContent>
       </Tabs>
 
-      <Sheet open={isEditOpen} onOpenChange={setIsEditOpen}>
-        <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
-          <SheetHeader>
-            <SheetTitle>Edit Job</SheetTitle>
-            <SheetDescription>Update this job posting and save changes.</SheetDescription>
-          </SheetHeader>
-          <div className="space-y-4 mt-6">
-            <div className="space-y-2">
-              <Label htmlFor="edit-title">Job Title</Label>
-              <Input id="edit-title" value={editJob.title} onChange={(e) => setEditJob({ ...editJob, title: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-department">Department</Label>
-              <Input id="edit-department" value={editJob.department} onChange={(e) => setEditJob({ ...editJob, department: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-location">Location</Label>
-              <Input id="edit-location" value={editJob.location} onChange={(e) => setEditJob({ ...editJob, location: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-level">Experience Level</Label>
-              <Select value={editJob.experienceLevel || "MID"} onValueChange={(v) => setEditJob({ ...editJob, experienceLevel: v })}>
-                <SelectTrigger id="edit-level">
-                  <SelectValue placeholder="Select level" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ENTRY">ENTRY</SelectItem>
-                  <SelectItem value="MID">MID</SelectItem>
-                  <SelectItem value="SENIOR">SENIOR</SelectItem>
-                  <SelectItem value="LEAD">LEAD</SelectItem>
-                  <SelectItem value="EXECUTIVE">EXECUTIVE</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label htmlFor="edit-salary-min">Min Salary</Label>
-                <Input id="edit-salary-min" type="number" value={editJob.salaryMin} onChange={(e) => setEditJob({ ...editJob, salaryMin: e.target.value })} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-salary-max">Max Salary</Label>
-                <Input id="edit-salary-max" type="number" value={editJob.salaryMax} onChange={(e) => setEditJob({ ...editJob, salaryMax: e.target.value })} />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-description">Description</Label>
-              <Textarea id="edit-description" className="min-h-[120px]" value={editJob.description} onChange={(e) => setEditJob({ ...editJob, description: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-skills">Skills (comma-separated)</Label>
-              <Input id="edit-skills" value={editJob.skills} onChange={(e) => setEditJob({ ...editJob, skills: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-requirements">Requirements (one per line)</Label>
-              <Textarea id="edit-requirements" className="min-h-[110px]" value={editJob.requirements} onChange={(e) => setEditJob({ ...editJob, requirements: e.target.value })} />
-            </div>
-            <div className="flex gap-3 pt-2">
-              <Button variant="outline" className="flex-1" onClick={() => setIsEditOpen(false)} disabled={isSavingEdit}>
-                Cancel
-              </Button>
-              <Button className="flex-1" onClick={handleSaveEdit} disabled={isSavingEdit}>
-                {isSavingEdit ? "Saving..." : "Save Changes"}
-              </Button>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
+      <JobFormSheet
+        open={isEditOpen}
+        onOpenChange={setIsEditOpen}
+        mode="edit"
+        initial={jobToFormValues(job)}
+        onSubmit={async (payload) => {
+          try {
+            const res = await jobsApi.update(job.id, payload as any)
+            setJob(res.data)
+            setIsEditOpen(false)
+            toast({ title: "Job updated" })
+          } catch (err: any) {
+            toast({ title: "Couldn't save changes", description: err.message, variant: "destructive" })
+          }
+        }}
+      />
     </div>
   )
 }

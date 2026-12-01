@@ -4,8 +4,9 @@ import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Plus, MapPin, Users, Calendar, MoreHorizontal, Pencil, Trash2, Eye } from "lucide-react"
+import { Plus, MapPin, Users, Calendar, MoreHorizontal, Pencil, Trash2, Eye, Link as LinkIcon, ExternalLink } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { JobFormSheet } from "@/components/jobs/job-form-sheet"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Input } from "@/components/ui/input"
@@ -18,7 +19,7 @@ import { Switch } from "@/components/ui/switch"
 import { PageHeader } from "@/components/page-header"
 import { StageBadge } from "@/components/stage-badge"
 import { SkillBadge } from "@/components/skill-badge"
-import { jobsApi } from "@/lib/api"
+import { jobsApi, settingsApi } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
 
 const departments = ["Engineering", "Design", "Data", "Marketing", "Sales", "HR"]
@@ -27,20 +28,42 @@ export default function JobsPage() {
   const { toast } = useToast()
   const router = useRouter()
   const [isSheetOpen, setIsSheetOpen] = useState(false)
+  // "New job" buttons in the top bar link to /jobs?new=1
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (url.searchParams.get("new") === "1") {
+      setIsSheetOpen(true)
+      url.searchParams.delete("new")
+      window.history.replaceState(null, "", url.pathname + url.search)
+    }
+  }, [])
   const [filter, setFilter] = useState({ status: "all", department: "all" })
   const [search, setSearch] = useState("")
   const [jobsList, setJobsList] = useState<any[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [newJob, setNewJob] = useState({
-    title: "", department: "", location: "", type: "full-time",
-    experienceLevel: "", salaryMin: "", salaryMax: "",
-    description: "", requirements: "", skills: "",
-  })
-  const [isCreating, setIsCreating] = useState(false)
+
+  const [careersUrl, setCareersUrl] = useState<string | null>(null)
 
   useEffect(() => {
     loadJobs()
+    // The company's public careers page (only ACTIVE jobs appear there).
+    settingsApi
+      .get()
+      .then((res) => {
+        if (res.data?.slug) setCareersUrl(`${window.location.origin}/careers/${res.data.slug}`)
+      })
+      .catch(() => {})
   }, [])
+
+  const copyCareersLink = async () => {
+    if (!careersUrl) return
+    try {
+      await navigator.clipboard.writeText(careersUrl)
+      toast({ title: "Careers link copied", description: "Share it with candidates. Only published jobs are shown." })
+    } catch {
+      toast({ title: "Your careers link", description: careersUrl })
+    }
+  }
 
   const loadJobs = async () => {
     setIsLoading(true)
@@ -60,30 +83,6 @@ export default function JobsPage() {
     if (search && !job.title.toLowerCase().includes(search.toLowerCase())) return false
     return true
   })
-
-  const handleCreateJob = async () => {
-    setIsCreating(true)
-    try {
-      await jobsApi.create({
-        title: newJob.title,
-        description: newJob.description,
-        department: newJob.department,
-        location: newJob.location,
-        experienceLevel: newJob.experienceLevel || undefined,
-        skills: newJob.skills.split(",").map((s) => s.trim()).filter(Boolean),
-        requirements: newJob.requirements ? newJob.requirements.split("\n").map((s) => s.trim()).filter(Boolean) : undefined,
-        salaryMin: newJob.salaryMin ? parseInt(newJob.salaryMin) : undefined,
-        salaryMax: newJob.salaryMax ? parseInt(newJob.salaryMax) : undefined,
-      })
-      setIsSheetOpen(false)
-      toast({ title: "Job created", description: "Your new job posting has been created successfully." })
-      await loadJobs()
-    } catch (err: any) {
-      toast({ title: "Failed to create job", description: err.message, variant: "destructive" })
-    } finally {
-      setIsCreating(false)
-    }
-  }
 
   const handlePublish = async (id: string) => {
     try {
@@ -161,10 +160,25 @@ export default function JobsPage() {
         title="Jobs"
         description="Manage your job postings"
         actions={
-          <Button onClick={() => setIsSheetOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            Create Job
-          </Button>
+          <div className="flex items-center gap-2">
+            {careersUrl && (
+              <>
+                <Button variant="outline" onClick={copyCareersLink} title={careersUrl}>
+                  <LinkIcon className="mr-2 h-4 w-4" />
+                  Copy careers link
+                </Button>
+                <Button variant="ghost" size="icon" asChild title="Open careers page">
+                  <a href={careersUrl} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="h-4 w-4" />
+                  </a>
+                </Button>
+              </>
+            )}
+            <Button onClick={() => setIsSheetOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Create Job
+            </Button>
+          </div>
         }
       />
 
@@ -282,88 +296,22 @@ export default function JobsPage() {
         </AnimatePresence>
       </div>
 
-      {/* Create Job Sheet */}
-      <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-        <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
-          <SheetHeader>
-            <SheetTitle>Create New Job</SheetTitle>
-            <SheetDescription>Fill in the details to create a new job posting</SheetDescription>
-          </SheetHeader>
-          <div className="space-y-6 mt-6">
-            <div className="space-y-2">
-              <Label htmlFor="title">Job Title</Label>
-              <Input id="title" placeholder="e.g., Senior Frontend Engineer" value={newJob.title} onChange={(e) => setNewJob({ ...newJob, title: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="department">Department</Label>
-              <Select value={newJob.department} onValueChange={(v) => setNewJob({ ...newJob, department: v })}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select department" />
-                </SelectTrigger>
-                <SelectContent>
-                  {departments.map((dept) => (
-                    <SelectItem key={dept} value={dept.toLowerCase()}>
-                      {dept}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="location">Location</Label>
-              <Input id="location" placeholder="e.g., Remote, New York, NY" value={newJob.location} onChange={(e) => setNewJob({ ...newJob, location: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="experience">Experience Level</Label>
-              <Select value={newJob.experienceLevel} onValueChange={(v) => setNewJob({ ...newJob, experienceLevel: v })}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select level" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ENTRY">Entry / Intern</SelectItem>
-                  <SelectItem value="MID">Mid-Level</SelectItem>
-                  <SelectItem value="SENIOR">Senior</SelectItem>
-                  <SelectItem value="LEAD">Lead</SelectItem>
-                  <SelectItem value="EXECUTIVE">Executive</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label htmlFor="salaryMin">Min Salary ($)</Label>
-                <Input id="salaryMin" placeholder="e.g., 100000" value={newJob.salaryMin} onChange={(e) => setNewJob({ ...newJob, salaryMin: e.target.value })} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="salaryMax">Max Salary ($)</Label>
-                <Input id="salaryMax" placeholder="e.g., 150000" value={newJob.salaryMax} onChange={(e) => setNewJob({ ...newJob, salaryMax: e.target.value })} />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea
-                id="description"
-                placeholder="Describe the role and responsibilities..."
-                className="min-h-[120px]"
-                value={newJob.description}
-                onChange={(e) => setNewJob({ ...newJob, description: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="skills">Required Skills</Label>
-              <Input id="skills" placeholder="e.g., React, TypeScript, Node.js" value={newJob.skills} onChange={(e) => setNewJob({ ...newJob, skills: e.target.value })} />
-              <p className="text-xs text-muted-foreground">Separate skills with commas</p>
-            </div>
-            <div className="flex gap-3 pt-4">
-              <Button variant="outline" className="flex-1 bg-transparent" onClick={() => setIsSheetOpen(false)} disabled={isCreating}>
-                Cancel
-              </Button>
-              <Button className="flex-1" onClick={handleCreateJob} disabled={isCreating || !newJob.title}>
-                {isCreating ? "Creating..." : "Create Job"}
-              </Button>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
+      {/* Create Job */}
+      <JobFormSheet
+        open={isSheetOpen}
+        onOpenChange={setIsSheetOpen}
+        mode="create"
+        onSubmit={async (payload) => {
+          try {
+            await jobsApi.create(payload as any)
+            setIsSheetOpen(false)
+            toast({ title: "Job created", description: "Saved as a draft. Publish it to start taking applications." })
+            await loadJobs()
+          } catch (err: any) {
+            toast({ title: "Couldn't create the job", description: err.message, variant: "destructive" })
+          }
+        }}
+      />
     </div>
   )
 }
