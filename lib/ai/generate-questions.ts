@@ -1,5 +1,6 @@
 import Groq from 'groq-sdk'
 import { z } from 'zod'
+import { GROQ_MODEL } from '@/lib/ai/models'
 
 let _groq: Groq | null = null
 
@@ -122,7 +123,7 @@ export async function generateQuestions(
   }
 
   const response = await getGroq().chat.completions.create({
-    model: 'llama-3.3-70b-versatile',
+    model: GROQ_MODEL,
     messages: [
       {
         role: 'system',

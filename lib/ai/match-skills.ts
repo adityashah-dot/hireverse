@@ -1,5 +1,6 @@
 import Groq from 'groq-sdk'
 import { z } from 'zod'
+import { GROQ_MODEL } from '@/lib/ai/models'
 import { cosineSimilarity } from '@/lib/ai/embeddings'
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
@@ -44,7 +45,7 @@ async function computeSemanticMatch(
   jobSkills: string[]
 ): Promise<{ scores: Array<{ jobSkill: string; candidateSkill: string; similarity: number }>; overall: number }> {
   const response = await groq.chat.completions.create({
-    model: 'llama-3.3-70b-versatile',
+    model: GROQ_MODEL,
     messages: [
       {
         role: 'system',
@@ -141,7 +142,7 @@ Use these semantic scores to inform your final assessment. The semantic analysis
   }
 
   const response = await groq.chat.completions.create({
-    model: 'llama-3.3-70b-versatile',
+    model: GROQ_MODEL,
     messages: [
       {
         role: 'system',

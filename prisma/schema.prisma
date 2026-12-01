@@ -25,8 +25,55 @@ model Company {
   jobs      Job[]
   settings  CompanySettings?
 
+  // Billing: 1 credit = 1 resume parsed by AI. New companies start with 25 free credits.
+  credits            Int                 @default(25)
+  creditTransactions CreditTransaction[]
+  payments           Payment[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Every change to a company's credit balance, for the billing history and audits.
+model CreditTransaction {
+  id           String   @id @default(cuid())
+  companyId    String
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  delta        Int      // +100 for a purchase, -1 per resume parsed, +1 for a refund
+  balanceAfter Int
+  reason       String   // signup_bonus | purchase | resume_parsed | refund | adjustment
+  candidateId  String?
+  paymentId    String?
+  note         String?
+  createdAt    DateTime @default(now())
+
+  @@index([companyId, createdAt])
+}
+
+// A Razorpay order for a credit pack. Credits are added once, when it becomes PAID.
+model Payment {
+  id                String        @id @default(cuid())
+  companyId         String
+  company           Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId            String?
+  packId            String
+  credits           Int
+  amountPaise       Int
+  currency          String        @default("INR")
+  razorpayOrderId   String        @unique
+  razorpayPaymentId String?       @unique
+  status            PaymentStatus @default(CREATED)
+  paidAt            DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([companyId, createdAt])
+}
+
+enum PaymentStatus {
+  CREATED
+  PAID
+  FAILED
 }
 
 model CompanySettings {

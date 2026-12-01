@@ -1,5 +1,6 @@
 import Groq from 'groq-sdk'
 import { z } from 'zod'
+import { GROQ_MODEL } from '@/lib/ai/models'
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
 
@@ -73,7 +74,7 @@ export async function parseResume(resumeText: string): Promise<ParsedResume> {
 
 async function _parseResumeAttempt(resumeText: string): Promise<ParsedResume> {
   const response = await groq.chat.completions.create({
-    model: 'llama-3.3-70b-versatile',
+    model: GROQ_MODEL,
     messages: [
       {
         role: 'system',
