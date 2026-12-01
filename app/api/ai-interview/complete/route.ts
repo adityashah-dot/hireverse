@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { queueEmail } from '@/lib/queue'
 
-const WEBHOOK_SECRET = process.env.AI_INTERVIEW_WEBHOOK_SECRET || 'ai-interview-secret-change-me'
+// Never fall back to a guessable secret in production: anyone could post fake interview results.
+const WEBHOOK_SECRET =
+  process.env.AI_INTERVIEW_WEBHOOK_SECRET ||
+  (process.env.NODE_ENV === 'production' ? '' : 'ai-interview-secret-change-me')
 
 /**
  * Webhook called by Python AI service when interview completes.
@@ -15,7 +18,7 @@ export async function POST(request: NextRequest) {
   try {
     // Validate webhook secret
     const secret = request.headers.get('x-webhook-secret')
-    if (secret !== WEBHOOK_SECRET) {
+    if (!WEBHOOK_SECRET || !secret || secret !== WEBHOOK_SECRET) {
       console.warn('[AI Interview Webhook] Invalid secret attempt')
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -90,7 +93,23 @@ export async function POST(request: NextRequest) {
       select: {
         candidateId: true,
         title: true,
-        candidate: { select: { stage: true, name: true, email: true } },
+        candidate: {
+          select: {
+            stage: true,
+            name: true,
+            email: true,
+            job: {
+              select: {
+                company: {
+                  select: {
+                    settings: { select: { notifyOnAssessmentComplete: true } },
+                    users: { where: { role: 'ADMIN' }, take: 1, select: { email: true, name: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     })
 
@@ -109,16 +128,21 @@ export async function POST(request: NextRequest) {
         })
       }
 
-      // Queue interview-completed notification email to recruiter
-      await queueEmail('assessment-completed', {
-        to: candidate_info?.email ?? interview.candidate.email,
-        recruiterName: 'Hiring Team',
-        candidateName: candidate_info?.name ?? interview.candidate.name,
-        jobTitle: interview.title,
-        score: final_results?.final_score ?? 0,
-        passed,
-        resultsUrl: `${process.env.NEXTAUTH_URL}/dashboard/interviews/${interviewId}`,
-      })
+      // Notify the company's admin (never the candidate) unless they turned it off in Settings.
+      const company = interview.candidate.job?.company
+      const admin = company?.users[0]
+      const wantsNotification = company?.settings?.notifyOnAssessmentComplete ?? true
+      if (admin?.email && wantsNotification) {
+        await queueEmail('assessment-completed', {
+          to: admin.email,
+          recruiterName: admin.name || 'Hiring Team',
+          candidateName: candidate_info?.name ?? interview.candidate.name,
+          jobTitle: interview.title,
+          score: final_results?.final_score ?? 0,
+          passed,
+          resultsUrl: `${process.env.APP_URL || process.env.NEXTAUTH_URL}/candidates/${interview.candidateId}`,
+        })
+      }
     }
 
     console.log(`✅ [AI Interview Webhook] Saved results for interview ${interviewId}, score: ${final_results?.final_score}, stage: ${nextStage}`)

@@ -15,6 +15,35 @@ function getTransporter() {
   return null
 }
 
+function emailAddressOf(from: string) {
+  const m = from.match(/<([^>]+)>/)
+  return (m ? m[1] : from).trim()
+}
+
+async function sendWithResend({ to, subject, html, from, replyTo, icalEvent }: SendEmailOptions) {
+  // Resend only sends from a verified domain: keep the company's display name, use our address
+  const verified = process.env.EMAIL_FROM || 'HireVerse <onboarding@resend.dev>'
+  const name = from?.match(/^\s*"?([^"<]+?)"?\s*</)?.[1]
+  const fromHeader = name ? `${name.replace(/[<>"\r\n]/g, '')} <${emailAddressOf(verified)}>` : verified
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: fromHeader,
+      to: Array.isArray(to) ? to : [to],
+      subject,
+      html,
+      reply_to: replyTo || undefined,
+      attachments: icalEvent
+        ? [{ filename: 'invite.ics', content: Buffer.from(icalEvent.content).toString('base64'), content_type: 'text/calendar' }]
+        : undefined,
+    }),
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(json?.message || `Resend error ${res.status}`)
+  return { id: json.id as string }
+}
+
 export interface SendEmailOptions {
   to: string | string[]
   subject: string
@@ -27,7 +56,38 @@ export interface SendEmailOptions {
   }
 }
 
+/**
+ * Builds the From/Reply-To for candidate-facing emails from a company's
+ * Settings → Email Settings (sender name + reply-to). The sending address
+ * itself stays the authenticated SMTP account; only the display name changes.
+ */
+export function companySender(
+  settings: { senderName?: string | null; replyToEmail?: string | null } | null | undefined,
+  companyName?: string
+): { from: string; replyTo?: string } {
+  const address = process.env.GMAIL_USER || process.env.EMAIL_FROM || 'noreply@hireverse.com'
+  const customName = settings?.senderName?.trim()
+  const name =
+    customName && customName !== 'HireVerse Team'
+      ? customName
+      : companyName
+        ? `${companyName} Hiring Team`
+        : 'HireVerse'
+  return {
+    from: `${name.replace(/[<>"\r\n]/g, '')} <${address}>`,
+    replyTo: settings?.replyToEmail || undefined,
+  }
+}
+
+/**
+ * Sends with Resend when RESEND_API_KEY is set (recommended for production: needs a verified
+ * sending domain, EMAIL_FROM like "HireVerse <hello@yourdomain.com>"), otherwise Gmail SMTP,
+ * otherwise prints to the console in development.
+ */
 export async function sendEmail({ to, subject, html, from, replyTo, icalEvent }: SendEmailOptions) {
+  if (process.env.RESEND_API_KEY) {
+    return sendWithResend({ to, subject, html, from, replyTo, icalEvent })
+  }
   const transporter = getTransporter()
   const fromAddress = from || `HireVerse <${process.env.GMAIL_USER || process.env.EMAIL_FROM || 'noreply@hireverse.com'}>`
 
@@ -261,6 +321,54 @@ export function applicationReceivedHtml(params: {
     </div>
     <div style="background: #f9fafb; padding: 20px; text-align: center; border-top: 1px solid #e5e7eb;">
       <p style="color: #9ca3af; font-size: 12px; margin: 0;">Powered by HireVerse</p>
+    </div>
+  </div>
+</body>
+</html>`
+}
+
+function escapeHtml(value: string): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+/** Sent to the company admin when a candidate applies (Settings → Notifications → New applications). */
+export function newApplicationRecruiterHtml(params: {
+  recruiterName: string
+  candidateName: string
+  candidateEmail: string
+  jobTitle: string
+  candidateUrl: string
+}): string {
+  const p = {
+    recruiterName: escapeHtml(params.recruiterName),
+    candidateName: escapeHtml(params.candidateName),
+    candidateEmail: escapeHtml(params.candidateEmail),
+    jobTitle: escapeHtml(params.jobTitle),
+    candidateUrl: escapeHtml(params.candidateUrl),
+  }
+  return `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>New Application</title></head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f9fafb; margin: 0; padding: 40px 0;">
+  <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+    <div style="background: linear-gradient(135deg, #10b981, #059669); padding: 32px; text-align: center;">
+      <h1 style="color: white; margin: 0; font-size: 24px; font-weight: 700;">HireVerse</h1>
+    </div>
+    <div style="padding: 32px;">
+      <h2 style="color: #111827; margin: 0 0 16px;">New application 📥</h2>
+      <p style="color: #374151; line-height: 1.6;">Hi ${p.recruiterName},</p>
+      <p style="color: #374151; line-height: 1.6;">
+        <strong>${p.candidateName}</strong> (${p.candidateEmail}) just applied for <strong>${p.jobTitle}</strong>.
+      </p>
+      <p style="text-align: center; margin: 28px 0;">
+        <a href="${p.candidateUrl}" style="background: #10b981; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 600;">View candidate</a>
+      </p>
+      <p style="color: #9ca3af; font-size: 12px;">You can turn these emails off in Settings → Notifications.</p>
     </div>
   </div>
 </body>

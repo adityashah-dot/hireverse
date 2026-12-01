@@ -36,6 +36,8 @@ export default withAuth(
           '/ai-interview',       // AI interview pages — public (candidates)
           '/application-status', // Candidate application status page
           '/careers',
+          '/api/billing/webhook', // Razorpay webhook: authenticated by its signature, not a session
+          '/api/health',          // uptime monitoring
         ]
         if (publicPaths.some((p) => pathname.startsWith(p))) {
           return true
@@ -66,5 +68,6 @@ export const config = {
     '/calendar/:path*',
     '/notifications/:path*',
     '/email-templates/:path*',
+    '/billing/:path*',
   ],
 }
